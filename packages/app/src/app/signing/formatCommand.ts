@@ -1,6 +1,8 @@
 const SAFE_ARGUMENT = /^[A-Za-z0-9_@%+=:,./-]+$/;
 
-/** Format an argv vector as an unambiguous, compact POSIX shell command. */
+/**
+ * Format an argv vector as an unambiguous, compact POSIX shell command.
+ */
 export function formatCommand(command: string[]): string {
   return command.map(formatArgument).join(' ');
 }
