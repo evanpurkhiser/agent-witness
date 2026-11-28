@@ -115,11 +115,7 @@ function verifyPadding(r: Reader): void {
   });
 }
 
-/**
- * Decode the openssh-key-v1 container into a discriminated key. May throw the
- * low-level `Reader` errors that `parseOpenSSHPrivateKey` normalizes.
- */
-function decodeContainer(pem: string): ParsedKey {
+function readContainer(pem: string) {
   const raw = stripPem(pem);
 
   if (!bytesEqual(raw.subarray(0, MAGIC.length), MAGIC)) {
@@ -148,6 +144,52 @@ function decodeContainer(pem: string): ParsedKey {
   const publicBlob = header.string().slice();
   const priv = new Reader(header.string());
 
+  return {publicBlob, priv};
+}
+
+function decodeRSA(priv: Reader, publicBlob: Uint8Array): KeyRSA {
+  const n = priv.mpint().slice();
+  const e = priv.mpint().slice();
+  const d = priv.mpint().slice();
+  const iqmp = priv.mpint().slice();
+  const p = priv.mpint().slice();
+  const q = priv.mpint().slice();
+  const comment = priv.str();
+  return {type: 'ssh-rsa', comment, publicBlob, n, e, d, p, q, iqmp};
+}
+
+function decodePrivateSection(priv: Reader, publicBlob: Uint8Array): ParsedKey {
+  const type = priv.str();
+
+  if (type === 'ssh-ed25519') {
+    const publicKey = priv.string().slice();
+    const secret = priv.string(); // 64 bytes = seed(32) || A(32)
+    const comment = priv.str();
+    return {type, comment, publicBlob, publicKey, seed: secret.subarray(0, 32).slice()};
+  }
+
+  if (type === 'ssh-rsa') {
+    return decodeRSA(priv, publicBlob);
+  }
+
+  if (type === 'ecdsa-sha2-nistp256') {
+    const curve = priv.str();
+    const point = priv.string().slice();
+    const d = priv.mpint().slice();
+    const comment = priv.str();
+    return {type, comment, publicBlob, curve, point, d};
+  }
+
+  throw new UnsupportedKey(`unsupported key type: ${type}`);
+}
+
+/**
+ * Decode the openssh-key-v1 container into a discriminated key. May throw the
+ * low-level `Reader` errors that `parseOpenSSHPrivateKey` normalizes.
+ */
+function decodeContainer(pem: string): ParsedKey {
+  const {publicBlob, priv} = readContainer(pem);
+
   // Encrypted keys were rejected above, so the two check-ints always match for a
   // well-formed key; a mismatch means the private section is corrupt.
   const check1 = priv.u32();
@@ -156,41 +198,9 @@ function decodeContainer(pem: string): ParsedKey {
     throw new InvalidKeyFormat('check-int mismatch — corrupt key');
   }
 
-  const type = priv.str();
-
-  if (type === 'ssh-ed25519') {
-    const publicKey = priv.string().slice();
-    const secret = priv.string(); // 64 bytes = seed(32) || A(32)
-    const comment = priv.str();
-    verifyPadding(priv);
-
-    return {type, comment, publicBlob, publicKey, seed: secret.subarray(0, 32).slice()};
-  }
-
-  if (type === 'ssh-rsa') {
-    const n = priv.mpint().slice();
-    const e = priv.mpint().slice();
-    const d = priv.mpint().slice();
-    const iqmp = priv.mpint().slice();
-    const p = priv.mpint().slice();
-    const q = priv.mpint().slice();
-    const comment = priv.str();
-    verifyPadding(priv);
-
-    return {type, comment, publicBlob, n, e, d, p, q, iqmp};
-  }
-
-  if (type === 'ecdsa-sha2-nistp256') {
-    const curve = priv.str();
-    const point = priv.string().slice();
-    const d = priv.mpint().slice();
-    const comment = priv.str();
-    verifyPadding(priv);
-
-    return {type, comment, publicBlob, curve, point, d};
-  }
-
-  throw new UnsupportedKey(`unsupported key type: ${type}`);
+  const key = decodePrivateSection(priv, publicBlob);
+  verifyPadding(priv);
+  return key;
 }
 
 /**
