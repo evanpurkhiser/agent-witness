@@ -56,14 +56,14 @@ export default function PreviewApp() {
   }
 
   function authorize() {
-    setSettled(
-      requests.map(({id, attempt}) => ({
-        id,
-        attempt,
-        status: 'signed',
-        settledAt: Date.now(),
-      })),
-    );
+    const settledRequests = requests.map<SettledAuthorizationView>(({id, attempt}) => ({
+      id,
+      attempt,
+      status: 'signed',
+      settledAt: Date.now(),
+    }));
+
+    setSettled(settledRequests);
     setRequests([]);
   }
 

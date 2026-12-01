@@ -90,14 +90,14 @@ describe('inspectAgentRequest', () => {
   });
 
   it('describes signing requests without retaining their payload', () => {
-    const packet = frame(
-      new Writer()
-        .u8(AgentMessage.SignRequest)
-        .string(bytes(1, 2, 3))
-        .string(bytes(4, 5))
-        .u32(SignFlag.RsaSha2_512)
-        .finish(),
-    );
+    const request = new Writer()
+      .u8(AgentMessage.SignRequest)
+      .string(bytes(1, 2, 3))
+      .string(bytes(4, 5))
+      .u32(SignFlag.RsaSha2_512)
+      .finish();
+
+    const packet = frame(request);
 
     expect(inspectAgentRequest(packet)).toEqual({
       type: 'sign',
