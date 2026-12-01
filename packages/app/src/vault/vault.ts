@@ -142,7 +142,9 @@ export function assertVaultStatus<S extends VaultState['status']>(
   state: VaultState,
   ...statuses: readonly S[]
 ): asserts state is Extract<VaultState, {status: S}> {
-  if (!(statuses as readonly string[]).includes(state.status)) {
+  const expectedStatuses: ReadonlyArray<VaultState['status']> = statuses;
+
+  if (!expectedStatuses.includes(state.status)) {
     throw new VaultError(`vault is ${state.status}, expected ${statuses.join(' or ')}`);
   }
 }
