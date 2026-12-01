@@ -285,6 +285,10 @@ export class RemoteSession {
     socket.binaryType = 'arraybuffer';
     this.#socket = socket;
 
+    this.#listenToSocket(socket, pairing, label);
+  }
+
+  #listenToSocket(socket: WebSocket, pairing: PairingRecord | null, label: string): void {
     socket.addEventListener('open', () => {
       try {
         this.#send(
@@ -451,30 +455,7 @@ export class RemoteSession {
     }
 
     if (message.type === 'paired') {
-      if (this.#pairing) {
-        throw new Error('server paired an already-known client');
-      }
-
-      const pairing: PairingRecord = {
-        endpoint: this.#endpoint,
-        serverId: message.serverId,
-        clientId: message.clientId,
-        credential: message.credential,
-        label,
-        pairedAt: Date.now(),
-      };
-      await this.#pairingStore.savePairing(pairing);
-      if (socket !== this.#socket) {
-        return;
-      }
-
-      this.#pairing = pairing;
-      this.#connected(
-        socket,
-        message.serverId,
-        message.sessionId,
-        message.vapidPublicKey,
-      );
+      await this.#acceptPairing(socket, this.#endpoint, message, label);
       return;
     }
 
@@ -493,6 +474,33 @@ export class RemoteSession {
     }
 
     throw new Error('expected a handshake response');
+  }
+
+  async #acceptPairing(
+    socket: WebSocket,
+    endpoint: PairingRecord['endpoint'],
+    message: Extract<ServerMessage, {type: 'paired'}>,
+    label: string,
+  ): Promise<void> {
+    if (this.#pairing) {
+      throw new Error('server paired an already-known client');
+    }
+
+    const pairing: PairingRecord = {
+      endpoint,
+      serverId: message.serverId,
+      clientId: message.clientId,
+      credential: message.credential,
+      label,
+      pairedAt: Date.now(),
+    };
+    await this.#pairingStore.savePairing(pairing);
+    if (socket !== this.#socket) {
+      return;
+    }
+
+    this.#pairing = pairing;
+    this.#connected(socket, message.serverId, message.sessionId, message.vapidPublicKey);
   }
 
   /**
