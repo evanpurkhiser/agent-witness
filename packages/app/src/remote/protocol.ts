@@ -276,18 +276,18 @@ function messagePackCodec<Schema extends z.core.$ZodType>(schema: Schema) {
   });
 }
 
-const clientCodec = messagePackCodec(
-  z.object({
-    version: z.literal(protocolVersion),
-    message: clientMessageCodec,
-  }),
-);
-const serverCodec = messagePackCodec(
-  z.object({
-    version: z.literal(protocolVersion),
-    message: serverMessageCodec,
-  }),
-);
+const clientEnvelope = z.object({
+  version: z.literal(protocolVersion),
+  message: clientMessageCodec,
+});
+
+const clientCodec = messagePackCodec(clientEnvelope);
+const serverEnvelope = z.object({
+  version: z.literal(protocolVersion),
+  message: serverMessageCodec,
+});
+
+const serverCodec = messagePackCodec(serverEnvelope);
 
 /**
  * Encode and validate one client message as a versioned named-field

@@ -96,12 +96,12 @@ describe('encodeClientMessage', () => {
   });
 
   it('encodes public identities using snake-case wire fields', () => {
-    expect(
-      encodeClientMessage({
-        type: 'set_identities',
-        identities: [{keyBlob: bytes(1, 2, 3), comment: 'phone key'}],
-      }),
-    ).toEqual(
+    const encodedMessage = encodeClientMessage({
+      type: 'set_identities',
+      identities: [{keyBlob: bytes(1, 2, 3), comment: 'phone key'}],
+    });
+
+    expect(encodedMessage).toEqual(
       encode({
         version: 1,
         message: {
@@ -192,23 +192,23 @@ describe('decodeServerMessage', () => {
   });
 
   it('decodes request context to camel-case fields', () => {
-    expect(
-      decodeServerMessage(
-        serverFrame({
-          type: 'agent_request',
-          request_id: CLIENT_ID,
-          attempt: 4,
-          requested_at: 1_799_999_910_000,
-          deadline: 1_800_000_000_000,
-          packet: bytes(0, 0, 0, 1, 13),
-          context: {
-            group_id: 'd371fa50458a41918893d00139c781a2',
-            reason: 'Push the release',
-            command: ['git', 'push'],
-          },
-        }),
-      ),
-    ).toEqual({
+    const requestFrame = serverFrame({
+      type: 'agent_request',
+      request_id: CLIENT_ID,
+      attempt: 4,
+      requested_at: 1_799_999_910_000,
+      deadline: 1_800_000_000_000,
+      packet: bytes(0, 0, 0, 1, 13),
+      context: {
+        group_id: 'd371fa50458a41918893d00139c781a2',
+        reason: 'Push the release',
+        command: ['git', 'push'],
+      },
+    });
+
+    const decodedRequest = decodeServerMessage(requestFrame);
+
+    expect(decodedRequest).toEqual({
       type: 'agent_request',
       requestId: CLIENT_ID,
       attempt: 4,
@@ -253,16 +253,16 @@ describe('decodeServerMessage', () => {
   });
 
   it('rejects an invalid VAPID public key', () => {
-    expect(() =>
-      decodeServerMessage(
-        serverFrame({
-          type: 'authenticated',
-          server_id: SERVER_ID,
-          session_id: SESSION_ID,
-          vapid_public_key: bytes(4, 1),
-        }),
-      ),
-    ).toThrow(/VAPID/);
+    expect(() => {
+      const authenticationFrame = serverFrame({
+        type: 'authenticated',
+        server_id: SERVER_ID,
+        session_id: SESSION_ID,
+        vapid_public_key: bytes(4, 1),
+      });
+
+      return decodeServerMessage(authenticationFrame);
+    }).toThrow(/VAPID/);
   });
 
   it('rejects unsupported protocol versions', () => {

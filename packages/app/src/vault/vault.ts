@@ -184,14 +184,14 @@ async function createNewVault(
  */
 async function recoverMasterKey(vault: Vault, prfOutput: Bytes): Promise<CryptoKey> {
   try {
-    return await Promise.any(
-      vault.passkeys.map(async passkey =>
-        unwrapMasterKey(
-          passkey.wrappedMasterKey,
-          await deriveWrappingKey(prfOutput, passkey.salt),
-        ),
+    const unlockAttempts = vault.passkeys.map(async passkey =>
+      unwrapMasterKey(
+        passkey.wrappedMasterKey,
+        await deriveWrappingKey(prfOutput, passkey.salt),
       ),
     );
+
+    return await Promise.any(unlockAttempts);
   } catch {
     throw new WrongPasskey('could not unlock with the provided passkey');
   }
