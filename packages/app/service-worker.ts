@@ -31,7 +31,7 @@ async function openApp(): Promise<void> {
     client => new URL(client.url).origin === serviceWorker.location.origin,
   );
   if (existing) {
-    await (existing as WindowClient).focus();
+    await existing.focus();
     return;
   }
 

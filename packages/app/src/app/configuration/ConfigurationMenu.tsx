@@ -11,6 +11,8 @@ import {useWorker} from '../WorkerProvider';
 
 import {KeyList} from './KeyList';
 
+const themeModes: readonly ThemeMode[] = ['system', 'light', 'dark'];
+
 export function ConfigurationMenu() {
   const [sshKeysOpen, setSshKeysOpen] = useState(false);
   const [deleteVaultOpen, setDeleteVaultOpen] = useState(false);
@@ -99,7 +101,7 @@ export function ConfigurationMenu() {
                         value={themeMode}
                         onValueChange={value => selectThemeMode(value as ThemeMode)}
                       >
-                        {(['system', 'light', 'dark'] as const).map(mode => (
+                        {themeModes.map(mode => (
                           <Menu.RadioItem
                             key={mode}
                             value={mode}

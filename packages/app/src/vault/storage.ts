@@ -66,7 +66,8 @@ export async function openVaultStore(name: string = DB_NAME): Promise<VaultStore
       }
       const objectStoreNames = database.objectStoreNames as DOMStringList;
       if (oldVersion < 4 && objectStoreNames.contains('events')) {
-        (database as unknown as IDBDatabase).deleteObjectStore('events');
+        const legacyDatabase = database as unknown as IDBDatabase;
+        legacyDatabase.deleteObjectStore('events');
       }
     },
   });
