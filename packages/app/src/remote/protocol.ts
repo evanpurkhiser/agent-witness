@@ -25,20 +25,25 @@ const bytesSchema = z.custom<Bytes>(
   value => value instanceof Uint8Array && value.buffer instanceof ArrayBuffer,
   'expected MessagePack binary data',
 );
+
 const credentialSchema = bytesSchema.refine(
   value => value.length > 0 && value.length <= MAX_CREDENTIAL_LENGTH,
   `credential must contain between 1 and ${MAX_CREDENTIAL_LENGTH} bytes`,
 );
+
 const vapidPublicKeySchema = bytesSchema.refine(
   value => value.length === 65 && value[0] === 4,
   'VAPID public key must be a 65-byte uncompressed P-256 point',
 );
+
 const labelSchema = z.string().refine(value => {
   const length = new TextEncoder().encode(value).length;
   return length > 0 && length <= MAX_LABEL_LENGTH;
 }, `label must contain between 1 and ${MAX_LABEL_LENGTH} UTF-8 bytes`);
+
 const attemptSchema = z.number().int().min(0).max(MAX_U32);
 const deadlineSchema = z.number().int().nonnegative().safe();
+
 const pushEndpointSchema = z
   .url()
   .refine(
@@ -46,36 +51,46 @@ const pushEndpointSchema = z
     `push endpoint cannot exceed ${MAX_PUSH_ENDPOINT_LENGTH} UTF-8 bytes`,
   )
   .refine(value => new URL(value).protocol === 'https:', 'push endpoint must use HTTPS');
+
 const base64UrlSchema = z.string().regex(/^[A-Za-z0-9_-]+$/, 'expected base64url');
+
 const p256dhSchema = base64UrlSchema.length(
   87,
   'p256dh must encode a 65-byte P-256 public key',
 );
+
 const authSecretSchema = base64UrlSchema.length(22, 'auth must encode a 16-byte secret');
 const expirationTimeSchema = z.number().int().nonnegative().safe().nullable();
+
 const identityKeyBlobSchema = bytesSchema.refine(
   value => value.length > 0 && value.length <= MAX_IDENTITY_KEY_BLOB_LENGTH,
   `key blob must contain between 1 and ${MAX_IDENTITY_KEY_BLOB_LENGTH} bytes`,
 );
+
 const identityCommentSchema = z
   .string()
   .refine(
     value => new TextEncoder().encode(value).length <= MAX_IDENTITY_COMMENT_LENGTH,
     `identity comment cannot exceed ${MAX_IDENTITY_COMMENT_LENGTH} UTF-8 bytes`,
   );
+
 const wireIdentitySchema = z.object({
   key_blob: identityKeyBlobSchema,
   comment: identityCommentSchema,
 });
+
 const identitySchema = z.object({
   keyBlob: identityKeyBlobSchema,
   comment: identityCommentSchema,
 });
+
 const contextGroupIdSchema = z.string().regex(/^[0-9a-f]{32}$/, 'Invalid UUID');
+
 const contextReasonSchema = printableTextSchema(
   MAX_CONTEXT_REASON_LENGTH,
   'context reason',
 );
+
 const contextCommandSchema = z
   .array(z.string())
   .min(1)
@@ -84,11 +99,13 @@ const contextCommandSchema = z
     command => utf8Length(command.join('')) <= MAX_CONTEXT_COMMAND_LENGTH,
     `context command cannot exceed ${MAX_CONTEXT_COMMAND_LENGTH} UTF-8 bytes`,
   );
+
 const wireRequestContextSchema = z.object({
   group_id: contextGroupIdSchema,
   reason: contextReasonSchema,
   command: contextCommandSchema,
 });
+
 const requestContextSchema = z.object({
   groupId: contextGroupIdSchema,
   reason: contextReasonSchema,
@@ -282,6 +299,7 @@ const clientEnvelope = z.object({
 });
 
 const clientCodec = messagePackCodec(clientEnvelope);
+
 const serverEnvelope = z.object({
   version: z.literal(protocolVersion),
   message: serverMessageCodec,

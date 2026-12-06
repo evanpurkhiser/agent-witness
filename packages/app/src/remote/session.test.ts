@@ -18,8 +18,10 @@ const SESSION_ID = '12345678-9abc-4def-8123-456789abcdef';
 const REQUEST_ID = '99999999-8888-4777-8666-555555555555';
 const ENDPOINT = 'ws://localhost/api/agent';
 const VAPID_PUBLIC_KEY = bytes(4, ...Array.from({length: 64}, () => 1));
+
 const P256_DH =
   'BGsX0fLhLEJH-Lzm5WOkQPJ3A32BLeszoPShOUXYmMKWT-NC4v4af5uO5-tKfA-eFivOM1drMV7Oy7ZAaDe_UfU';
+
 const AUTH = 'AAECAwQFBgcICQoLDA0ODw';
 
 describe('RemoteSession', () => {
