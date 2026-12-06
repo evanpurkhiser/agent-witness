@@ -13,6 +13,7 @@ initializeThemeMode();
 const runtimeConfig = JSON.parse(
   document.getElementById('agent-witness-config')!.textContent!,
 ) as {sentryDsn: string | null};
+
 const sentryDsn =
   runtimeConfig.sentryDsn === '__AGENT_WITNESS_SENTRY_DSN__'
     ? null
