@@ -27,6 +27,7 @@ pub fn router(
         .route("/", get(assets::index))
         .route("/manifest.webmanifest", get(assets::manifest))
         .route("/service-worker.js", get(assets::service_worker))
+        .route("/icons/{*path}", get(assets::icon))
         .route("/assets/{*path}", get(assets::asset));
 
     router

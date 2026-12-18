@@ -52,6 +52,10 @@ pub async fn service_worker(headers: HeaderMap) -> Response {
     serve("service-worker.js", REVALIDATE_CACHE, &headers)
 }
 
+pub async fn icon(Path(path): Path<String>, headers: HeaderMap) -> Response {
+    serve(&format!("icons/{path}"), REVALIDATE_CACHE, &headers)
+}
+
 pub async fn asset(Path(path): Path<String>, headers: HeaderMap) -> Response {
     serve(&format!("assets/{path}"), IMMUTABLE_CACHE, &headers)
 }
@@ -158,6 +162,11 @@ mod tests {
         assert!(Assets::get("index.html").is_some());
         assert!(Assets::get("manifest.webmanifest").is_some());
         assert!(Assets::get("service-worker.js").is_some());
+        assert!(Assets::get("icons/icon.svg").is_some());
+        assert!(Assets::get("icons/apple-touch-icon.png").is_some());
+        assert!(Assets::get("icons/icon-192.png").is_some());
+        assert!(Assets::get("icons/icon-512.png").is_some());
+        assert!(Assets::get("icons/icon-maskable-512.png").is_some());
         assert!(
             Assets::iter().any(|path| path.starts_with("assets/worker-") && path.ends_with(".js"))
         );
