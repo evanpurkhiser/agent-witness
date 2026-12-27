@@ -20,8 +20,9 @@ export function ConfigurationMenu() {
   const {snapshot, working, error, destroy} = useWorker();
   const {
     state: notificationState,
-    canEnable: canEnableNotifications,
-    enable: enableNotifications,
+    canToggle: canToggleNotifications,
+    toggle: toggleNotifications,
+    error: notificationError,
   } = useNotifications();
   const dialogRef = useRef<HTMLDivElement>(null);
   const vaultExists = snapshot !== null && snapshot.vault.status !== 'no-vault';
@@ -130,12 +131,19 @@ export function ConfigurationMenu() {
 
               <Menu.Item
                 className="text-foreground data-[highlighted]:bg-surface-hover data-[disabled]:text-foreground-disabled flex min-h-10 cursor-default items-center justify-between gap-6 rounded-md px-3 text-xs outline-none"
-                disabled={!canEnableNotifications || working}
-                onClick={() => void enableNotifications()}
+                disabled={!canToggleNotifications || working}
+                closeOnClick={false}
+                onClick={() => void toggleNotifications()}
               >
                 {notificationLabel(notificationState)}
                 <NotificationIcon enabled={notificationState === 'enabled'} />
               </Menu.Item>
+
+              {notificationError && (
+                <p role="alert" className="max-w-60 px-3 py-2 text-xs">
+                  {notificationError}
+                </p>
+              )}
 
               {vaultExists && (
                 <>
@@ -249,7 +257,10 @@ export function ConfigurationMenu() {
 
 function notificationLabel(state: ReturnType<typeof useNotifications>['state']): string {
   if (state === 'enabled') {
-    return 'Notifications enabled';
+    return 'Disable notifications';
+  }
+  if (state === 'disabling') {
+    return 'Disabling notifications…';
   }
   if (state === 'enabling') {
     return 'Enabling notifications…';

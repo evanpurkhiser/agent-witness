@@ -8,7 +8,7 @@ import {
   useState,
 } from 'react';
 
-import {createPushSubscription} from './push';
+import * as push from './push';
 import {useServiceWorker} from './ServiceWorkerProvider';
 import {useWorker} from './WorkerProvider';
 
@@ -17,6 +17,7 @@ export type NotificationState =
   | 'initializing'
   | 'disabled'
   | 'denied'
+  | 'disabling'
   | 'enabling'
   | 'enabled'
   | 'error';
@@ -24,8 +25,8 @@ export type NotificationState =
 interface NotificationsContextValue {
   state: NotificationState;
   error: string | null;
-  canEnable: boolean;
-  enable(): Promise<boolean>;
+  canToggle: boolean;
+  toggle(): Promise<void>;
 }
 
 const NotificationsContext = createContext<NotificationsContextValue | null>(null);
@@ -87,25 +88,34 @@ export function NotificationsProvider({children}: {children: ReactNode}) {
   }, [registration, serviceWorkerState, supported]);
 
   const applicationServerKey = snapshot?.connection.vapidPublicKey;
-  const canEnable =
-    state === 'disabled' &&
+  const canToggle =
     registration !== null &&
-    snapshot?.connection.status === 'connected' &&
-    applicationServerKey !== null;
+    (state === 'enabled' ||
+      (state === 'disabled' &&
+        snapshot?.connection.status === 'connected' &&
+        Boolean(applicationServerKey)));
 
-  const enable = useCallback(async (): Promise<boolean> => {
+  const toggle = useCallback(async (): Promise<void> => {
+    if (!registration || !canToggle) {
+      return;
+    }
+
+    const disabling = state === 'enabled';
     setError(null);
-    setState('enabling');
+    setState(disabling ? 'disabling' : 'enabling');
 
     try {
-      if (!registration) {
-        throw new Error('service worker is not ready');
+      if (disabling) {
+        await push.disablePushSubscription(registration.pushManager);
+        setState('disabled');
+        return;
       }
+
       if (snapshot?.connection.status !== 'connected' || !applicationServerKey) {
         throw new Error('remote session is not connected');
       }
 
-      const subscription = await createPushSubscription(
+      const subscription = await push.createPushSubscription(
         registration,
         applicationServerKey,
       );
@@ -114,23 +124,22 @@ export function NotificationsProvider({children}: {children: ReactNode}) {
       }
 
       setState('enabled');
-      return true;
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
-      setState(supported && Notification.permission === 'denied' ? 'denied' : 'disabled');
-      return false;
+      setState(Notification.permission === 'denied' ? 'denied' : state);
     }
   }, [
     applicationServerKey,
     registerPushSubscription,
     registration,
     snapshot?.connection.status,
-    supported,
+    canToggle,
+    state,
   ]);
 
   const value = useMemo(
-    () => ({state, error: error ?? serviceWorkerError, canEnable, enable}),
-    [state, error, serviceWorkerError, canEnable, enable],
+    () => ({state, error: error ?? serviceWorkerError, canToggle, toggle}),
+    [state, error, serviceWorkerError, canToggle, toggle],
   );
 
   return <NotificationsContext value={value}>{children}</NotificationsContext>;

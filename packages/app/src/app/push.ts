@@ -39,3 +39,16 @@ export function serializePushSubscription(
     auth: b64urlencode(new Uint8Array(auth)),
   };
 }
+
+export async function disablePushSubscription(
+  manager: Pick<PushManager, 'getSubscription'>,
+): Promise<void> {
+  const subscription = await manager.getSubscription();
+  if (!subscription) {
+    return;
+  }
+
+  if (!(await subscription.unsubscribe()) && (await manager.getSubscription())) {
+    throw new Error('Could not disable notifications');
+  }
+}

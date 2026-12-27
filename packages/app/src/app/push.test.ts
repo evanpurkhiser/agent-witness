@@ -1,6 +1,6 @@
-import {describe, expect, it} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 
-import {serializePushSubscription} from './push';
+import {disablePushSubscription, serializePushSubscription} from './push';
 
 describe('serializePushSubscription', () => {
   it('serializes the endpoint, expiration, and encryption material', () => {
@@ -33,5 +33,28 @@ describe('serializePushSubscription', () => {
     } as unknown as PushSubscription;
 
     expect(() => serializePushSubscription(subscription)).toThrow(/encryption keys/);
+  });
+});
+
+describe('disablePushSubscription', () => {
+  it('revokes the browser subscription', async () => {
+    const unsubscribe = vi.fn().mockResolvedValue(true);
+    const getSubscription = vi.fn().mockResolvedValue({unsubscribe});
+
+    await disablePushSubscription({getSubscription});
+
+    expect(unsubscribe).toHaveBeenCalledOnce();
+  });
+
+  it('accepts an already removed subscription', async () => {
+    await disablePushSubscription({getSubscription: () => Promise.resolve(null)});
+  });
+
+  it('reports failure when the subscription remains active', async () => {
+    const getSubscription = vi
+      .fn()
+      .mockResolvedValue({unsubscribe: () => Promise.resolve(false)});
+
+    await expect(disablePushSubscription({getSubscription})).rejects.toThrow(/disable/);
   });
 });
