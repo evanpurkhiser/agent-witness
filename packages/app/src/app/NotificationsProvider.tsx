@@ -8,7 +8,7 @@ import {
   useState,
 } from 'react';
 
-import {createPushSubscription} from './push';
+import * as push from './push';
 import {useServiceWorker} from './ServiceWorkerProvider';
 import {useWorker} from './WorkerProvider';
 
@@ -43,6 +43,8 @@ export function NotificationsProvider({children}: {children: ReactNode}) {
   );
   const [error, setError] = useState<string | null>(null);
 
+  const sessionId = snapshot?.connection.sessionId;
+
   useEffect(() => {
     if (!supported || serviceWorkerState === 'unavailable') {
       setState('unavailable');
@@ -66,12 +68,17 @@ export function NotificationsProvider({children}: {children: ReactNode}) {
           return;
         }
 
-        if (subscription) {
-          setState('enabled');
-        } else if (Notification.permission === 'denied') {
+        if (Notification.permission === 'denied') {
           setState('denied');
-        } else {
+        } else if (!subscription) {
           setState('disabled');
+        } else {
+          setState('enabled');
+
+          // Pairing can change while the browser retains its subscription.
+          if (sessionId) {
+            void registerPushSubscription(push.serializePushSubscription(subscription));
+          }
         }
       })
       .catch(cause => {
@@ -84,7 +91,7 @@ export function NotificationsProvider({children}: {children: ReactNode}) {
     return () => {
       active = false;
     };
-  }, [registration, serviceWorkerState, supported]);
+  }, [registerPushSubscription, registration, serviceWorkerState, sessionId, supported]);
 
   const applicationServerKey = snapshot?.connection.vapidPublicKey;
   const canEnable =
@@ -105,7 +112,7 @@ export function NotificationsProvider({children}: {children: ReactNode}) {
         throw new Error('remote session is not connected');
       }
 
-      const subscription = await createPushSubscription(
+      const subscription = await push.createPushSubscription(
         registration,
         applicationServerKey,
       );
