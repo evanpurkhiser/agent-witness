@@ -57,6 +57,8 @@ async fn serves_the_embedded_application_with_cache_validation() {
     assert_eq!(index.headers()["x-content-type-options"], "nosniff");
     let index = to_bytes(index.into_body(), usize::MAX).await.unwrap();
     let index = str::from_utf8(&index).unwrap();
+    assert!(index.contains(r#"rel="icon" type="image/svg+xml" href="/icons/icon.svg""#));
+    assert!(index.contains(r#"rel="apple-touch-icon" href="/icons/apple-touch-icon.png""#));
     assert!(index.contains(r#"rel="manifest" href="/manifest.webmanifest""#));
     assert!(index.contains(r#"{"sentryDsn": "https://public@example.com/1"}"#));
     assert!(!index.contains("__AGENT_WITNESS_SENTRY_DSN__"));
@@ -77,6 +79,64 @@ async fn serves_the_embedded_application_with_cache_validation() {
         "application/manifest+json"
     );
     assert_eq!(manifest.headers()[CACHE_CONTROL], "no-cache");
+    let manifest_body = to_bytes(manifest.into_body(), usize::MAX).await.unwrap();
+    let manifest_json: serde_json::Value = serde_json::from_slice(&manifest_body).unwrap();
+    let icons = manifest_json["icons"]
+        .as_array()
+        .expect("manifest must declare icons");
+    assert!(
+        icons
+            .iter()
+            .any(|icon| icon["sizes"] == "192x192" && icon["type"] == "image/png")
+    );
+    assert!(
+        icons
+            .iter()
+            .any(|icon| icon["sizes"] == "512x512" && icon["type"] == "image/png")
+    );
+    for icon in icons {
+        let src = icon["src"].as_str().expect("icon src must be a string");
+        let expected_type = icon["type"].as_str().expect("icon type must be a string");
+        let response = app
+            .clone()
+            .oneshot(Request::get(src).body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(response.headers()[CONTENT_TYPE], expected_type);
+        assert_eq!(response.headers()[CACHE_CONTROL], "no-cache");
+        assert!(
+            !to_bytes(response.into_body(), usize::MAX)
+                .await
+                .unwrap()
+                .is_empty()
+        );
+    }
+
+    for (path, expected_type) in [
+        ("/icons/icon.svg", "image/svg+xml"),
+        ("/icons/apple-touch-icon.png", "image/png"),
+    ] {
+        let response = app
+            .clone()
+            .oneshot(Request::get(path).body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(response.headers()[CONTENT_TYPE], expected_type);
+        assert_eq!(response.headers()[CACHE_CONTROL], "no-cache");
+    }
+
+    let missing_icon = app
+        .clone()
+        .oneshot(
+            Request::get("/icons/missing.png")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(missing_icon.status(), StatusCode::NOT_FOUND);
 
     let service_worker = app
         .clone()
